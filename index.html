@@ -3,10 +3,50 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Paste a URL to see its title, meta description, H1 headings and word count." />
     <title>Page Snapshot</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230F6E4F'/><path d='M9 8h10l4 4v12H9z' fill='%23FAF8F5'/></svg>" />
+    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <div id="app"></div>
+    <main class="page">
+      <header class="masthead">
+        <p class="eyebrow">Page Snapshot</p>
+        <h1>Check a page's basics in one paste.</h1>
+        <p class="lede">Enter a URL to see its title, meta description, H1 headings and word count.</p>
+      </header>
+
+      <form id="form" class="lookup" novalidate>
+        <label for="url" class="sr-only">Page URL</label>
+        <div class="lookup-row">
+          <input
+            id="url"
+            name="url"
+            type="text"
+            inputmode="url"
+            autocomplete="url"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="seogidi.com"
+            required
+          />
+          <button id="submit" type="submit">Check page</button>
+        </div>
+        <p class="examples">
+          Try
+          <button type="button" class="example" data-url="seogidi.com">seogidi.com</button>
+          <button type="button" class="example" data-url="example.com">example.com</button>
+          <button type="button" class="example" data-url="https://example.com/missing-page">a missing page</button>
+        </p>
+      </form>
+
+      <section id="output" class="output" aria-live="polite"></section>
+    </main>
+
+    <footer class="site-footer">
+      <p>Pages are read on the server, so sites that block browser requests can still be checked.</p>
+    </footer>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
