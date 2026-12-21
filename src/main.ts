@@ -30,15 +30,98 @@ form.addEventListener("submit", (event) => {
   void check(input.value);
 });
 
-document.querySelectorAll<HTMLButtonElement>(".example").forEach((button) => {
+const samples = Array.from(document.querySelectorAll<HTMLButtonElement>(".example"));
+const sampleTrack = document.querySelector<HTMLElement>(".sample-track")!;
+const sampleIndicator = document.querySelector<HTMLElement>(".sample-indicator")!;
+const submitFace = submit.querySelector<HTMLElement>(".submit-face")!;
+const submitInner = submit.querySelector<HTMLElement>(".submit-inner")!;
+
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+let activeSample: HTMLButtonElement | null = null;
+
+samples.forEach((button) => {
   button.addEventListener("click", () => {
+    selectSample(button, true);
     input.value = button.dataset.url ?? "";
     void check(input.value);
   });
 });
 
+// If the typed URL no longer matches the highlighted sample, drop the highlight.
+input.addEventListener("input", () => {
+  if (activeSample && input.value.trim() !== activeSample.dataset.url) selectSample(null, true);
+});
+
+window.addEventListener("resize", () => {
+  if (activeSample) selectSample(activeSample, false);
+});
+
+function selectSample(button: HTMLButtonElement | null, animate: boolean) {
+  samples.forEach((sample) => sample.classList.toggle("is-active", sample === button));
+
+  if (!button) {
+    activeSample = null;
+    sampleIndicator.classList.remove("is-visible");
+    return;
+  }
+
+  const previous = activeSample;
+  const left = button.offsetLeft;
+  const right = sampleTrack.clientWidth - (button.offsetLeft + button.offsetWidth);
+
+  // Jump straight into place when nothing was selected before, on resize, or when motion is reduced.
+  if (!animate || !previous || previous === button || reducedMotion.matches) {
+    sampleIndicator.classList.add("no-motion");
+  } else {
+    sampleIndicator.classList.remove("no-motion");
+    const goingRight = left > previous.offsetLeft;
+    sampleIndicator.classList.toggle("to-right", goingRight);
+    sampleIndicator.classList.toggle("to-left", !goingRight);
+  }
+
+  sampleIndicator.style.left = left + "px";
+  sampleIndicator.style.right = right + "px";
+  sampleIndicator.classList.add("is-visible");
+  activeSample = button;
+}
+
+// Magnetic button: the pill leans toward the pointer, and the label leans a little further.
+const MAX_PULL = 5;
+const MAX_LABEL_PULL = 8;
+
+function lean(value: number, max: number) {
+  return Math.max(-max, Math.min(max, value));
+}
+
+submit.addEventListener("pointermove", (event) => {
+  if (event.pointerType !== "mouse" || reducedMotion.matches) return;
+  if (submit.classList.contains("is-busy")) return;
+
+  const box = submit.getBoundingClientRect();
+  const dx = (event.clientX - (box.left + box.width / 2)) / (box.width / 2);
+  const dy = (event.clientY - (box.top + box.height / 2)) / (box.height / 2);
+
+  submit.classList.add("is-leaning");
+  submit.style.setProperty("--mx", lean(dx * MAX_PULL, MAX_PULL).toFixed(2) + "px");
+  submit.style.setProperty("--my", lean(dy * MAX_PULL, MAX_PULL).toFixed(2) + "px");
+  submitInner.style.setProperty("--lx", lean(dx * MAX_LABEL_PULL, MAX_LABEL_PULL).toFixed(2) + "px");
+  submitInner.style.setProperty("--ly", lean(dy * MAX_LABEL_PULL, MAX_LABEL_PULL).toFixed(2) + "px");
+});
+
+submit.addEventListener("pointerleave", restButton);
+
+function restButton() {
+  submit.classList.remove("is-leaning");
+  submit.style.setProperty("--mx", "0px");
+  submit.style.setProperty("--my", "0px");
+  submitInner.style.setProperty("--lx", "0px");
+  submitInner.style.setProperty("--ly", "0px");
+}
+
 async function check(raw: string) {
   const url = raw.trim();
+  if (activeSample && url !== activeSample.dataset.url) selectSample(null, true);
   if (!url) {
     showError("Please enter a URL to check.");
     input.focus();
@@ -77,36 +160,56 @@ async function check(raw: string) {
 }
 
 function setBusy(busy: boolean) {
+  if (busy) restButton();
   submit.disabled = busy;
   submit.classList.toggle("is-busy", busy);
-  submit.querySelector(".submit-label")!.textContent = busy ? "Checking" : "Check";
+  submitFace.setAttribute("aria-hidden", busy ? "true" : "false");
+  form.setAttribute("aria-busy", busy ? "true" : "false");
 }
 
-// A skeleton shaped like the result, so the page doesn't jump when the answer arrives.
-function showChecking() {
-  const source = el("div", { class: "source skeleton" }, [
-    el("span", { class: "sk sk-url" }),
-    el("span", { class: "sk sk-meta" }),
+// The loading view and the result share the same card shells, so the skeleton can
+// fade straight into the real content instead of being swapped out.
+function buildShell(): HTMLElement {
+  const source = el("div", { class: "source" }, [
+    el("div", { class: "source-skeleton skel" }, [
+      el("span", { class: "sk sk-url" }),
+      el("span", { class: "sk sk-meta" }),
+    ]),
+    el("div", { class: "source-real real" }),
   ]);
 
   const card = (kind: "text" | "number") =>
     el("article", { class: "card" }, [
-      el("div", { class: "card-head" }, [
-        el("span", { class: "sk sk-label" }),
-        el("span", { class: "sk sk-badge" }),
+      el("div", { class: "card-skeleton skel" }, [
+        el("div", { class: "card-head" }, [
+          el("span", { class: "sk sk-label" }),
+          el("span", { class: "sk sk-badge" }),
+        ]),
+        kind === "text"
+          ? el("div", {}, [el("div", { class: "sk sk-line" }), el("div", { class: "sk sk-line short" })])
+          : el("div", { class: "sk sk-num" }),
       ]),
-      kind === "text"
-        ? el("div", {}, [el("div", { class: "sk sk-line" }), el("div", { class: "sk sk-line short" })])
-        : el("div", { class: "sk sk-num" }),
+      el("div", { class: "card-real real" }),
     ]);
 
   const grid = el("div", { class: "grid" }, [card("text"), card("text"), card("number"), card("number")]);
-  const wrap = el("div", { class: "loading", "aria-busy": "true" }, [
-    el("span", { class: "sr-only" }, ["Checking the page…"]),
+  return el("div", { class: "snapshot" }, [
+    el("span", { class: "sr-only snapshot-status" }),
     source,
     grid,
   ]);
-  output.replaceChildren(wrap);
+}
+
+function showChecking() {
+  let shell = output.querySelector<HTMLElement>(".snapshot");
+  if (!shell) {
+    shell = buildShell();
+    output.replaceChildren(shell);
+  }
+  shell.classList.remove("is-ready", "is-error");
+  shell.classList.add("is-loading");
+  shell.setAttribute("aria-busy", "true");
+  shell.querySelector(".snapshot-status")!.textContent = "Checking the page…";
 }
 
 function showError(message: string) {
@@ -154,7 +257,22 @@ function showResult(page: PageResult) {
     wordCard(page.wordCount),
   ]);
 
-  output.replaceChildren(source, grid);
+  let shell = output.querySelector<HTMLElement>(".snapshot");
+  if (!shell) {
+    shell = buildShell();
+    output.replaceChildren(shell);
+  }
+
+  shell.querySelector(".source-real")!.replaceChildren(...Array.from(source.childNodes));
+  const slots = shell.querySelectorAll<HTMLElement>(".card-real");
+  Array.from(grid.children).forEach((card, i) => {
+    slots[i].replaceChildren(...Array.from(card.childNodes));
+  });
+
+  shell.classList.remove("is-loading", "is-error");
+  shell.classList.add("is-ready");
+  shell.removeAttribute("aria-busy");
+  shell.querySelector(".snapshot-status")!.textContent = "";
 }
 
 function prettyUrl(url: string): string {

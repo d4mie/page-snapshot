@@ -46,19 +46,28 @@
             placeholder="Paste a URL, e.g. wikipedia.org"
             required
           />
-          <button id="submit" type="submit">
-            <span class="submit-label">Check</span>
-            <svg class="submit-arrow" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-              <path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            <span class="submit-spinner" aria-hidden="true"></span>
+          <button id="submit" type="submit" class="submit">
+            <span class="submit-face">
+              <span class="submit-inner">
+                <span class="submit-label">Check</span>
+                <svg class="submit-arrow" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                  <path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+            </span>
+            <span class="submit-track" aria-hidden="true">
+              <span class="submit-fill"></span>
+            </span>
           </button>
         </div>
         <div class="examples" aria-label="Sample pages">
           <span class="examples-label">Try</span>
-          <button type="button" class="example" data-url="wikipedia.org">wikipedia.org</button>
-          <button type="button" class="example" data-url="developer.mozilla.org">developer.mozilla.org</button>
-          <button type="button" class="example" data-url="nodejs.org">nodejs.org</button>
+          <div class="sample-track">
+            <span class="sample-indicator" aria-hidden="true"></span>
+            <button type="button" class="example" data-url="wikipedia.org">wikipedia.org</button>
+            <button type="button" class="example" data-url="developer.mozilla.org">developer.mozilla.org</button>
+            <button type="button" class="example" data-url="nodejs.org">nodejs.org</button>
+          </div>
         </div>
       </form>
 
