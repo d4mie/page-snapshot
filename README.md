@@ -57,6 +57,7 @@ src/main.ts, src/hints.ts        the page and the SEO length hints
 | Took over 10 seconds | 504 | The site took longer than 10 seconds to respond. |
 | 404 / 410 | 502 | That page wasn't found (404). |
 | 401 / 403 | 502 | ...refused access to that page... |
+| Bot-protection check (Cloudflare etc.) | 502 | ...is showing a bot-protection check instead of the page, so it can't be read automatically. |
 | 5xx | 502 | ...returned a server error (503). |
 | PDF, JSON, image, etc. | 415 | That link is a PDF, not a web page... |
 | Over 2 MB | 413 | That page is larger than 2 MB... |
@@ -66,6 +67,6 @@ The tests cover each of these, including a check that a redirect to a private ad
 ## What I'd do next
 
 - **Pin the DNS result.** The address is checked before the fetch, but `fetch` resolves the name again, so a DNS record that changes between the two could still slip through. Connecting to the checked IP directly would close that gap.
-- **Render JavaScript pages.** Pages that build their content in the browser come back with little text. A headless browser step would handle those.
+- **Handle bot-protected and JavaScript-rendered pages.** Some sites answer with a bot-protection check, and pages that build their content in the browser come back with little text. Right now the tool says clearly when a site shows a bot check. A headless browser fallback could load those pages properly and read the real content.
 - **Show more SEO details.** Canonical tag, robots meta, image alt text and heading outline would make this more useful for an audit.
 - **Rate limit the endpoint** so it can't be used to hammer other sites.

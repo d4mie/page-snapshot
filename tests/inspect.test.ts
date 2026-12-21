@@ -106,6 +106,46 @@ describe("inspectUrl", () => {
     expect(err.message).toMatch(/server error/);
   });
 
+  it("explains when a 403 is a Cloudflare bot-protection check", async () => {
+    const challenge = "<!doctype html><html><head><title>Just a moment...</title></head><body>Checking your browser</body></html>";
+    const err = await failure(inspectUrl("seogidi.com", { fetch: fakeFetch(() => html(challenge, 403)), resolve: publicDns }));
+    expect(err.code).toBe("http_error");
+    expect(err.upstreamStatus).toBe(403);
+    expect(err.message).toBe(
+      "seogidi.com is showing a bot-protection check instead of the page, so it can't be read automatically.",
+    );
+  });
+
+  it("recognises a bot-protection check from the cf-mitigated header", async () => {
+    const f = fakeFetch(() => html("", 403, { "cf-mitigated": "challenge" }));
+    const err = await failure(inspectUrl("example.com", { fetch: f, resolve: publicDns }));
+    expect(err.message).toMatch(/bot-protection check/);
+  });
+
+  it("recognises a bot-protection check served with 503", async () => {
+    const challenge = '<html><head><script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script></head></html>';
+    const err = await failure(inspectUrl("example.com", { fetch: fakeFetch(() => html(challenge, 503)), resolve: publicDns }));
+    expect(err.upstreamStatus).toBe(503);
+    expect(err.message).toMatch(/bot-protection check/);
+  });
+
+  it("still says refused access for a plain 403 that isn't a bot check", async () => {
+    const err = await failure(
+      inspectUrl("example.com", { fetch: fakeFetch(() => html("<html><body>Forbidden</body></html>", 403)), resolve: publicDns }),
+    );
+    expect(err.message).toMatch(/refused access/);
+  });
+
+  it("names the host the bot check came from after a redirect", async () => {
+    const f = fakeFetch((url) =>
+      url === "https://example.com/"
+        ? new Response(null, { status: 301, headers: { location: "https://www.example.org/" } })
+        : html("<title>Just a moment...</title>", 403),
+    );
+    const err = await failure(inspectUrl("example.com", { fetch: f, resolve: publicDns }));
+    expect(err.message).toMatch(/^www\.example\.org is showing a bot-protection check/);
+  });
+
   it("rejects non-HTML content and names the type", async () => {
     const pdf = () => new Response("%PDF", { status: 200, headers: { "content-type": "application/pdf" } });
     const err = await failure(inspectUrl("example.com/a.pdf", { fetch: fakeFetch(pdf), resolve: publicDns }));

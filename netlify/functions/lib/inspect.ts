@@ -57,7 +57,7 @@ export async function inspectUrl(input: unknown, deps: InspectDeps = {}): Promis
     }
 
     if (response.status >= 400) {
-      throw httpError(response.status, current.hostname);
+      throw httpError(response.status, current.hostname, await isBotChallenge(response));
     }
 
     checkContentType(response.headers.get("content-type"));
@@ -125,7 +125,27 @@ function nextUrl(location: string, base: URL): URL {
   return next;
 }
 
-function httpError(status: number, host: string): InspectError {
+// Cloudflare and similar services answer with 403 or 503 and a "Just a moment..." page
+// instead of the real content. Saying that is more useful than "refused access".
+async function isBotChallenge(response: Response): Promise<boolean> {
+  if (response.headers.get("cf-mitigated") === "challenge") return true;
+  if (response.status !== 403 && response.status !== 503) return false;
+  try {
+    const text = await response.text();
+    return /<title>\s*Just a moment\.\.\.\s*<\/title>|cf-browser-verification|challenge-platform/i.test(text);
+  } catch {
+    return false;
+  }
+}
+
+function httpError(status: number, host: string, botChallenge = false): InspectError {
+  if (botChallenge) {
+    return new InspectError(
+      "http_error",
+      `${host} is showing a bot-protection check instead of the page, so it can't be read automatically.`,
+      status,
+    );
+  }
   if (status === 404 || status === 410) {
     return new InspectError("http_error", `That page wasn't found (${status}). Check the link for typos.`, status);
   }
