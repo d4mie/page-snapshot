@@ -28,5 +28,5 @@ function localApi(): Plugin {
 
 export default defineConfig({
   plugins: [localApi()],
-  build: { target: "es2022" },
+  build: { target: "es2022", sourcemap: false },
 });

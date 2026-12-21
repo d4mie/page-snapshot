@@ -51,7 +51,7 @@ async function check(raw: string) {
   currentRequest = request;
 
   setBusy(true);
-  showChecking(url);
+  showChecking();
 
   try {
     const response = await fetch("/api/inspect", {
@@ -78,96 +78,174 @@ async function check(raw: string) {
 
 function setBusy(busy: boolean) {
   submit.disabled = busy;
-  submit.textContent = busy ? "Checking…" : "Check page";
+  submit.classList.toggle("is-busy", busy);
+  submit.querySelector(".submit-label")!.textContent = busy ? "Checking" : "Check";
 }
 
-function showChecking(url: string) {
-  output.replaceChildren(el("div", { class: "status" }, [el("span", { class: "spinner" }), `Checking ${url}…`]));
+// A skeleton shaped like the result, so the page doesn't jump when the answer arrives.
+function showChecking() {
+  const source = el("div", { class: "source skeleton" }, [
+    el("span", { class: "sk sk-url" }),
+    el("span", { class: "sk sk-meta" }),
+  ]);
+
+  const card = (kind: "text" | "number") =>
+    el("article", { class: "card" }, [
+      el("div", { class: "card-head" }, [
+        el("span", { class: "sk sk-label" }),
+        el("span", { class: "sk sk-badge" }),
+      ]),
+      kind === "text"
+        ? el("div", {}, [el("div", { class: "sk sk-line" }), el("div", { class: "sk sk-line short" })])
+        : el("div", { class: "sk sk-num" }),
+    ]);
+
+  const grid = el("div", { class: "grid" }, [card("text"), card("text"), card("number"), card("number")]);
+  const wrap = el("div", { class: "loading", "aria-busy": "true" }, [
+    el("span", { class: "sr-only" }, ["Checking the page…"]),
+    source,
+    grid,
+  ]);
+  output.replaceChildren(wrap);
 }
 
 function showError(message: string) {
-  output.replaceChildren(
-    el("div", { class: "error", role: "alert" }, [el("strong", {}, ["Couldn't check that page"]), el("p", {}, [message])]),
+  const icon = svg(
+    "0 0 20 20",
+    [
+      ["circle", { cx: "10", cy: "10", r: "7.25" }],
+      ["path", { d: "M10 6.5v4.25" }],
+      ["path", { d: "M10 13.5h.01" }],
+    ],
+    "error-icon",
   );
+  output.replaceChildren(el("div", { class: "error", role: "alert" }, [icon, el("p", {}, [message])]));
 }
 
 function showResult(page: PageResult) {
   const moved = page.finalUrl !== page.requestedUrl;
-  const head = el("div", { class: "result-head" }, [
-    el("a", { href: page.finalUrl, target: "_blank", rel: "noopener noreferrer" }, [page.finalUrl]),
-    el("span", {}, [
-      `HTTP ${page.httpStatus} · ${page.fetchMs} ms` + (moved ? " · redirected" : ""),
+
+  const link = el(
+    "a",
+    { class: "source-link", href: page.finalUrl, target: "_blank", rel: "noopener noreferrer", title: page.finalUrl },
+    [
+      el("span", { class: "source-url" }, [prettyUrl(page.finalUrl)]),
+      svg("0 0 16 16", [["path", { d: "M6 3.5h6.5V10M12.5 3.5 4 12" }]], "source-ext"),
+      el("span", { class: "sr-only" }, [" (opens in a new tab)"]),
+    ],
+  );
+
+  const ok = page.httpStatus >= 200 && page.httpStatus < 300;
+  const meta = el("div", { class: "source-meta" }, [
+    ...(moved ? [el("span", { class: "redirected" }, ["Redirected"])] : []),
+    el("span", { class: ok ? "status-pill ok" : "status-pill warn" }, [
+      el("span", { class: "dot" }),
+      String(page.httpStatus),
     ]),
+    el("span", { class: "source-time" }, [`${page.fetchMs.toLocaleString("en")} ms`]),
   ]);
+
+  const source = el("div", { class: "source" }, [link, meta]);
 
   const grid = el("div", { class: "grid" }, [
-    textCard("Title", page.title, "No title found", page.titleLength, titleHint(page.title), true),
-    textCard(
-      "Meta description",
-      page.metaDescription,
-      "No meta description found",
-      page.metaDescriptionLength,
-      descriptionHint(page.metaDescription),
-      true,
-    ),
+    textCard("Title", page.title, page.titleLength, titleHint(page.title)),
+    textCard("Meta description", page.metaDescription, page.metaDescriptionLength, descriptionHint(page.metaDescription)),
     h1Card(page),
-    numberCard("Word count", page.wordCount, "visible words on the page"),
+    wordCard(page.wordCount),
   ]);
 
-  output.replaceChildren(head, grid);
+  output.replaceChildren(source, grid);
 }
 
-function textCard(
-  label: string,
-  value: string | null,
-  missingText: string,
-  length: number,
-  hint: Hint,
-  wide: boolean,
-) {
-  return el("article", { class: wide ? "card wide" : "card" }, [
+function prettyUrl(url: string): string {
+  return url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+}
+
+function cardHead(label: string, meta: HTMLElement[] = []) {
+  return el("div", { class: "card-head" }, [
     el("h2", {}, [label]),
-    el("p", { class: value ? "value" : "value missing" }, [value ?? missingText]),
-    el("div", { class: "card-foot" }, [
-      ...(value ? [el("span", { class: "count" }, [`${length} characters`])] : []),
-      pill(hint),
-    ]),
+    ...(meta.length ? [el("div", { class: "card-meta" }, meta)] : []),
+  ]);
+}
+
+function textCard(label: string, value: string | null, length: number, hint: Hint) {
+  const meta = value
+    ? [el("span", { class: "badge" }, [`${length} chars`]), tag(hint)]
+    : [tag(hint)];
+  return el("article", { class: "card" }, [
+    cardHead(label, meta),
+    el("p", { class: value ? "value" : "value missing" }, [value ?? "Missing"]),
   ]);
 }
 
 function h1Card(page: PageResult) {
-  const list = el(
-    "ol",
-    { class: "h1-list" },
-    page.h1s.map((text) => el("li", { class: text ? "" : "empty" }, [text || "(empty H1)"])),
-  );
+  const body: HTMLElement[] = [
+    el("p", { class: "metric" }, [
+      el("span", { class: "big-number" }, [String(page.h1Count)]),
+      el("span", { class: "unit" }, [page.h1Count === 1 ? "heading" : "headings"]),
+    ]),
+  ];
+
+  if (page.h1Count) {
+    body.push(
+      el(
+        "ul",
+        { class: "h1-list" },
+        page.h1s.map((text) => el("li", { class: text ? "" : "empty" }, [text || "(empty H1)"])),
+      ),
+    );
+  } else {
+    body.push(el("p", { class: "none" }, ["None found"]));
+  }
+
+  return el("article", { class: "card" }, [cardHead("H1 headings", [tag(h1Hint(page.h1Count))]), ...body]);
+}
+
+function wordCard(count: number) {
   return el("article", { class: "card" }, [
-    el("h2", {}, ["H1 headings"]),
-    el("p", { class: "big-number" }, [String(page.h1Count)]),
-    el("div", { class: "card-foot" }, [pill(h1Hint(page.h1Count))]),
-    ...(page.h1Count ? [list] : []),
+    cardHead("Word count"),
+    el("p", { class: "metric" }, [
+      el("span", { class: "big-number" }, [count.toLocaleString("en")]),
+      el("span", { class: "unit" }, [count === 1 ? "word" : "words"]),
+    ]),
   ]);
 }
 
-function numberCard(label: string, value: number, note: string) {
-  return el("article", { class: "card" }, [
-    el("h2", {}, [label]),
-    el("p", { class: "big-number" }, [value.toLocaleString("en")]),
-    el("div", { class: "card-foot" }, [el("span", { class: "count" }, [note])]),
+function tag(hint: Hint) {
+  return el("span", { class: `tag ${hint.tone}`, title: hint.title }, [
+    el("span", { class: "dot" }),
+    hint.label,
   ]);
-}
-
-function pill(hint: Hint) {
-  return el("span", { class: `pill ${hint.tone}` }, [hint.label]);
 }
 
 type Child = Node | string;
 
-function el(tag: string, attrs: Record<string, string> = {}, children: Child[] = []): HTMLElement {
-  const node = document.createElement(tag);
+function el(tagName: string, attrs: Record<string, string> = {}, children: Child[] = []): HTMLElement {
+  const node = document.createElement(tagName);
   for (const [key, value] of Object.entries(attrs)) {
     if (value) node.setAttribute(key, value);
   }
   for (const child of children) node.append(child);
+  return node;
+}
+
+function svg(viewBox: string, shapes: [string, Record<string, string>][], className: string): SVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const node = document.createElementNS(ns, "svg");
+  node.setAttribute("viewBox", viewBox);
+  node.setAttribute("width", "16");
+  node.setAttribute("height", "16");
+  node.setAttribute("fill", "none");
+  node.setAttribute("stroke", "currentColor");
+  node.setAttribute("stroke-width", "1.5");
+  node.setAttribute("stroke-linecap", "round");
+  node.setAttribute("stroke-linejoin", "round");
+  node.setAttribute("aria-hidden", "true");
+  node.setAttribute("class", className);
+  for (const [name, attrs] of shapes) {
+    const shape = document.createElementNS(ns, name);
+    for (const [k, v] of Object.entries(attrs)) shape.setAttribute(k, v);
+    node.append(shape);
+  }
   return node;
 }

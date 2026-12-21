@@ -32,7 +32,7 @@ export function parseTargetUrl(input: unknown): URL {
   try {
     url = new URL(raw);
   } catch {
-    throw new InspectError("invalid_url", "That doesn't look like a valid URL. Try something like seogidi.com.");
+    throw new InspectError("invalid_url", "That doesn't look like a valid URL. Try something like wikipedia.org.");
   }
 
   if (url.protocol !== "http:" && url.protocol !== "https:") {
