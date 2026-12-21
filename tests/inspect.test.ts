@@ -66,6 +66,8 @@ describe("inspectUrl", () => {
     const f = fakeFetch(() => new Response(null, { status: 302, headers: { location: `/r${++n}` } }));
     const err = await failure(inspectUrl("example.com", { fetch: f, resolve: publicDns }));
     expect(err.code).toBe("too_many_redirects");
+    // The first request plus 5 redirect hops.
+    expect(n).toBe(6);
   });
 
   it("rejects a redirect to a non-http scheme", async () => {
