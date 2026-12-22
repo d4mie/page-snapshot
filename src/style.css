@@ -72,7 +72,13 @@ body {
 
 .brand-mark {
   display: block;
-  border-radius: 6px;
+  width: 28px;
+  height: 28px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: #d7d7d7;
+  box-shadow: var(--shadow-xs);
 }
 
 /* Layout */
