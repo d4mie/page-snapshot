@@ -50,7 +50,7 @@ export async function inspectUrl(input: unknown, deps: InspectDeps = {}): Promis
       const location = response.headers.get("location");
       if (!location) break;
       if (hop >= MAX_REDIRECTS) {
-        throw new InspectError("too_many_redirects", "That page redirects too many times to follow.");
+        throw new InspectError("too_many_redirects", "That link bounced me through too many redirects, so I stopped following it.");
       }
       await response.body?.cancel().catch(() => {});
       current = nextUrl(location, current);
@@ -76,7 +76,7 @@ export async function inspectUrl(input: unknown, deps: InspectDeps = {}): Promis
     if (controller.signal.aborted) {
       throw new InspectError(
         "timeout",
-        `The site took longer than ${Math.round(timeoutMs / 1000)} seconds to respond.`,
+        `I waited ${Math.round(timeoutMs / 1000)} seconds, but ${start.hostname} took too long to respond.`,
       );
     }
     throw err;
@@ -100,7 +100,7 @@ async function request(doFetch: typeof fetch, url: URL, signal: AbortSignal): Pr
     if (signal.aborted) throw err;
     throw new InspectError(
       "unreachable",
-      `Couldn't connect to ${url.hostname}. The site may be down or refusing connections.`,
+      `I tried reaching ${url.hostname}, but it's not responding right now.`,
     );
   }
 }
@@ -142,12 +142,12 @@ function httpError(status: number, host: string, botChallenge = false): InspectE
   if (botChallenge) {
     return new InspectError(
       "http_error",
-      `${host} is showing a bot-protection check instead of the page, so it can't be read automatically.`,
+      `I ran into a security check on ${host}, so I can't read that page automatically.`,
       status,
     );
   }
   if (status === 404 || status === 410) {
-    return new InspectError("http_error", `That page wasn't found (${status}). Check the link for typos.`, status);
+    return new InspectError("http_error", `I hit a (${status}) error and couldn't find that page, double check the link for any typos and check again`, status);
   }
   if (status === 401 || status === 403) {
     return new InspectError(
@@ -157,10 +157,10 @@ function httpError(status: number, host: string, botChallenge = false): InspectE
     );
   }
   if (status === 429) {
-    return new InspectError("http_error", `${host} is rate limiting requests (429). Try again in a minute.`, status);
+    return new InspectError("http_error", `I hit a rate limit on ${host} (429). Try checking again in a minute.`, status);
   }
   if (status >= 500) {
-    return new InspectError("http_error", `${host} returned a server error (${status}). Try again later.`, status);
+    return new InspectError("http_error", `I got a server error (${status}) back from ${host}. Give it a try later.`, status);
   }
   return new InspectError("http_error", `${host} responded with an error (${status}).`, status);
 }
@@ -219,7 +219,7 @@ async function readBody(response: Response, maxBytes: number, signal: AbortSigna
 }
 
 function tooLarge(maxBytes: number): InspectError {
-  return new InspectError("too_large", `That page is larger than ${Math.round(maxBytes / 1024 / 1024)} MB, so it wasn't read.`);
+  return new InspectError("too_large", `That page is over ${Math.round(maxBytes / 1024 / 1024)} MB, so I stopped reading it to keep things fast.`);
 }
 
 function decode(bytes: Uint8Array, contentType: string | null): string {

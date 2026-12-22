@@ -7,13 +7,15 @@ describe("/api/inspect handler", () => {
     expect(res.status).toBe(400);
     const body = await res.json();
     expect(body.error.code).toBe("missing_url");
-    expect(body.error.message).toMatch(/enter a URL/);
+    expect(body.error.message).toBe("Input box empty, please enter a URL then click check.");
   });
 
   it("returns 400 for unsupported schemes", async () => {
     const res = await handler(new Request("https://site.test/api/inspect?url=ftp%3A%2F%2Fexample.com"));
     expect(res.status).toBe(400);
-    expect((await res.json()).error.code).toBe("unsupported_scheme");
+    const body = await res.json();
+    expect(body.error.code).toBe("unsupported_scheme");
+    expect(body.error.message).toBe("I can only check regular web links (http or https), not ftp.");
   });
 
   it("returns 400 for private addresses", async () => {
@@ -24,7 +26,9 @@ describe("/api/inspect handler", () => {
       }),
     );
     expect(res.status).toBe(400);
-    expect((await res.json()).error.code).toBe("blocked_address");
+    const body = await res.json();
+    expect(body.error.code).toBe("blocked_address");
+    expect(body.error.message).toBe("I can't check localhost because it's a private network URL.");
   });
 
   it("returns 400 for a POST body that isn't JSON", async () => {

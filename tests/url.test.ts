@@ -37,6 +37,11 @@ describe("parseTargetUrl", () => {
     expect(parseTargetUrl("HTTPS://example.com").protocol).toBe("https:");
   });
 
+  it("explains an empty input in plain words", () => {
+    expect(() => parseTargetUrl("")).toThrow("Input box empty, please enter a URL then click check.");
+    expect(() => parseTargetUrl("https://")).toThrow("That URL does not look valid.");
+  });
+
   it("rejects empty input", () => {
     expect(codeOf(() => parseTargetUrl(""))).toBe("missing_url");
     expect(codeOf(() => parseTargetUrl("   "))).toBe("missing_url");
@@ -129,5 +134,8 @@ describe("assertPublicHost", () => {
       throw new Error("ENOTFOUND");
     };
     expect(await asyncCodeOf(assertPublicHost(new URL("https://nope.invalid"), fail))).toBe("unreachable");
+    await expect(assertPublicHost(new URL("https://nope.invalid"), fail)).rejects.toThrow(
+      "I could not find nope.invalid — double-check the spelling and I will try again.",
+    );
   });
 });

@@ -123,7 +123,7 @@ async function check(raw: string) {
   const url = raw.trim();
   if (activeSample && url !== activeSample.dataset.url) selectSample(null, true);
   if (!url) {
-    showError("Please enter a URL to check.");
+    showError("Input box empty, please enter a URL then click check.");
     input.focus();
     return;
   }

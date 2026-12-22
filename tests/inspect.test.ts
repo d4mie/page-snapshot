@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { inspectUrl } from "../netlify/functions/lib/inspect";
 import { InspectError } from "../netlify/functions/lib/errors";
 
@@ -59,6 +59,7 @@ describe("inspectUrl", () => {
     const f = fakeFetch(() => new Response(null, { status: 302, headers: { location: "http://169.254.169.254/" } }));
     const err = await failure(inspectUrl("example.com", { fetch: f, resolve: publicDns }));
     expect(err.code).toBe("blocked_address");
+    expect(err.message).toBe("I can't check 169.254.169.254 because it's a private network URL.");
   });
 
   it("gives up after too many redirects", async () => {
@@ -66,6 +67,7 @@ describe("inspectUrl", () => {
     const f = fakeFetch(() => new Response(null, { status: 302, headers: { location: `/r${++n}` } }));
     const err = await failure(inspectUrl("example.com", { fetch: f, resolve: publicDns }));
     expect(err.code).toBe("too_many_redirects");
+    expect(err.message).toBe("That link bounced me through too many redirects, so I stopped following it.");
     // The first request plus 5 redirect hops.
     expect(n).toBe(6);
   });
@@ -91,19 +93,19 @@ describe("inspectUrl", () => {
     const err = await failure(inspectUrl("example.com", { fetch: fakeFetch(() => html("", 404)), resolve: publicDns }));
     expect(err.code).toBe("http_error");
     expect(err.upstreamStatus).toBe(404);
-    expect(err.message).toMatch(/wasn't found/);
+    expect(err.message).toBe("I hit a (404) error and couldn't find that page, double check the link for any typos and check again");
   });
 
   it("maps 403 to a refused-access message", async () => {
     const err = await failure(inspectUrl("example.com", { fetch: fakeFetch(() => html("", 403)), resolve: publicDns }));
     expect(err.upstreamStatus).toBe(403);
-    expect(err.message).toMatch(/refused access/);
+    expect(err.message).toBe("example.com refused access to that page (403). It may be private or blocking automated visits.");
   });
 
   it("maps 500 to a server-error message", async () => {
     const err = await failure(inspectUrl("example.com", { fetch: fakeFetch(() => html("", 503)), resolve: publicDns }));
     expect(err.upstreamStatus).toBe(503);
-    expect(err.message).toMatch(/server error/);
+    expect(err.message).toBe("I got a server error (503) back from example.com. Give it a try later.");
   });
 
   it("explains when a 403 is a Cloudflare bot-protection check", async () => {
@@ -112,21 +114,21 @@ describe("inspectUrl", () => {
     expect(err.code).toBe("http_error");
     expect(err.upstreamStatus).toBe(403);
     expect(err.message).toBe(
-      "seogidi.com is showing a bot-protection check instead of the page, so it can't be read automatically.",
+      "I ran into a security check on seogidi.com, so I can't read that page automatically.",
     );
   });
 
   it("recognises a bot-protection check from the cf-mitigated header", async () => {
     const f = fakeFetch(() => html("", 403, { "cf-mitigated": "challenge" }));
     const err = await failure(inspectUrl("example.com", { fetch: f, resolve: publicDns }));
-    expect(err.message).toMatch(/bot-protection check/);
+    expect(err.message).toMatch(/security check/);
   });
 
   it("recognises a bot-protection check served with 503", async () => {
     const challenge = '<html><head><script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script></head></html>';
     const err = await failure(inspectUrl("example.com", { fetch: fakeFetch(() => html(challenge, 503)), resolve: publicDns }));
     expect(err.upstreamStatus).toBe(503);
-    expect(err.message).toMatch(/bot-protection check/);
+    expect(err.message).toMatch(/security check/);
   });
 
   it("still says refused access for a plain 403 that isn't a bot check", async () => {
@@ -143,7 +145,7 @@ describe("inspectUrl", () => {
         : html("<title>Just a moment...</title>", 403),
     );
     const err = await failure(inspectUrl("example.com", { fetch: f, resolve: publicDns }));
-    expect(err.message).toMatch(/^www\.example\.org is showing a bot-protection check/);
+    expect(err.message).toBe("I ran into a security check on www.example.org, so I can't read that page automatically.");
   });
 
   it("rejects non-HTML content and names the type", async () => {
@@ -168,6 +170,12 @@ describe("inspectUrl", () => {
     expect(err.code).toBe("too_large");
   });
 
+  it("says so plainly when a page is over 2 MB", async () => {
+    const f = fakeFetch(() => html(PAGE, 200, { "content-length": "3000000" }));
+    const err = await failure(inspectUrl("example.com", { fetch: f, resolve: publicDns }));
+    expect(err.message).toBe("That page is over 2 MB, so I stopped reading it to keep things fast.");
+  });
+
   it("rejects pages over the size limit while streaming", async () => {
     const big = "<html><body>" + "word ".repeat(1000) + "</body></html>";
     const f = fakeFetch(() => new Response(big, { status: 200, headers: { "content-type": "text/html" } }));
@@ -185,6 +193,14 @@ describe("inspectUrl", () => {
     const err = await failure(inspectUrl("example.com", { fetch: f, resolve: publicDns, timeoutMs: 50 }));
     expect(err.code).toBe("timeout");
     expect(err.status).toBe(504);
+    vi.useFakeTimers();
+    try {
+      const pending = failure(inspectUrl("example.com", { fetch: f, resolve: publicDns }));
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect((await pending).message).toBe("I waited 10 seconds, but example.com took too long to respond.");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("times out a body that never finishes", async () => {
@@ -205,6 +221,7 @@ describe("inspectUrl", () => {
     const f = fakeFetch(() => Promise.reject(new TypeError("fetch failed")));
     const err = await failure(inspectUrl("example.com", { fetch: f, resolve: publicDns }));
     expect(err.code).toBe("unreachable");
+    expect(err.message).toBe("I tried reaching example.com, but it's not responding right now.");
   });
 
   it("decodes pages declared as windows-1252", async () => {

@@ -14,7 +14,7 @@ const HOST_WITH_PORT = /^[^/?#\s:]+:\d+([/?#]|$)/;
  */
 export function parseTargetUrl(input: unknown): URL {
   if (typeof input !== "string" || input.trim() === "") {
-    throw new InspectError("missing_url", "Please enter a URL to check.");
+    throw new InspectError("missing_url", "Input box empty, please enter a URL then click check.");
   }
 
   let raw = input.trim();
@@ -32,13 +32,13 @@ export function parseTargetUrl(input: unknown): URL {
   try {
     url = new URL(raw);
   } catch {
-    throw new InspectError("invalid_url", "That doesn't look like a valid URL. Try something like wikipedia.org.");
+    throw new InspectError("invalid_url", "That URL does not look valid.");
   }
 
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new InspectError(
       "unsupported_scheme",
-      `Only http and https links can be checked, and this one uses ${url.protocol.replace(":", "")}.`,
+      `I can only check regular web links (http or https), not ${url.protocol.replace(":", "")}.`,
     );
   }
 
@@ -132,7 +132,7 @@ export async function assertPublicHost(url: URL, resolve: Resolver = defaultReso
   } catch {
     throw new InspectError(
       "unreachable",
-      `Couldn't find a website at ${host}. Check the spelling and try again.`,
+      `I could not find ${host} — double-check the spelling and I will try again.`,
     );
   }
 
@@ -144,6 +144,6 @@ export async function assertPublicHost(url: URL, resolve: Resolver = defaultReso
 function blocked(host: string): InspectError {
   return new InspectError(
     "blocked_address",
-    `${host} points to a private or local address, so it can't be checked.`,
+    `I can't check ${host} because it's a private network URL.`,
   );
 }

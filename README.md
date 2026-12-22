@@ -49,18 +49,21 @@ src/main.ts, src/hints.ts        the page and the SEO length hints
 
 | What happened | Status | Message |
 | --- | --- | --- |
-| Empty input | 400 | Please enter a URL to check. |
-| Not a URL | 400 | That doesn't look like a valid URL. |
-| ftp, file, etc. | 400 | Only http and https links can be checked... |
-| localhost or private IP | 400 | ...points to a private or local address... |
-| Domain doesn't exist or won't connect | 502 | Couldn't find a website at ... |
-| Took over 10 seconds | 504 | The site took longer than 10 seconds to respond. |
-| 404 / 410 | 502 | That page wasn't found (404). |
-| 401 / 403 | 502 | ...refused access to that page... |
-| Bot-protection check (Cloudflare etc.) | 502 | ...is showing a bot-protection check instead of the page, so it can't be read automatically. |
-| 5xx | 502 | ...returned a server error (503). |
-| PDF, JSON, image, etc. | 415 | That link is a PDF, not a web page... |
-| Over 2 MB | 413 | That page is larger than 2 MB... |
+| Empty input | 400 | Input box empty, please enter a URL then click check. |
+| Not a URL | 400 | That URL does not look valid. |
+| ftp, file, etc. | 400 | I can only check regular web links (http or https), not ftp. |
+| localhost or private IP | 400 | I can't check localhost because it's a private network URL. |
+| Domain doesn't exist | 502 | I could not find ... — double-check the spelling and I will try again. |
+| Site down or won't connect | 502 | I tried reaching ..., but it's not responding right now. |
+| Took over 10 seconds | 504 | I waited 10 seconds, but ... took too long to respond. |
+| 404 / 410 | 502 | I hit a (404) error and couldn't find that page, double check the link for any typos and check again |
+| 401 / 403 | 502 | ...refused access to that page (403). It may be private or blocking automated visits. |
+| Bot-protection check (Cloudflare etc.) | 502 | I ran into a security check on ..., so I can't read that page automatically. |
+| 429 | 502 | I hit a rate limit on ... (429). Try checking again in a minute. |
+| 5xx | 502 | I got a server error (503) back from ... Give it a try later. |
+| PDF, JSON, image, etc. | 415 | That link is a PDF, not a web page, so there's no title or headings to read. |
+| Too many redirects | 502 | That link bounced me through too many redirects, so I stopped following it. |
+| Over 2 MB | 413 | That page is over 2 MB, so I stopped reading it to keep things fast. |
 
 The tests cover each of these, including a check that a redirect to a private address is blocked and that private addresses are never fetched.
 
